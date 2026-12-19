@@ -1,0 +1,34 @@
+{
+	admin off
+	auto_https off
+}
+
+:{$APP_PORT:8000} {
+	# Unauthenticated greeting / health check
+	handle / {
+		respond "Greeting! http://{$APP_HOST:0.0.0.0}:{$APP_PORT:8000}/" 200
+	}
+
+	# CORS preflight
+	@preflight method OPTIONS
+	handle @preflight {
+		header Access-Control-Allow-Origin "*"
+		header Access-Control-Allow-Methods "GET, POST, OPTIONS"
+		header Access-Control-Allow-Headers "Authorization, Content-Type"
+		respond 204
+	}
+
+	# Authenticated reverse proxy to the local llamafile server
+	@authorized {
+		header Authorization "Bearer {$IRONNECT_TRIAL_PASSPHRASE}"
+	}
+	handle @authorized {
+		reverse_proxy 127.0.0.1:{$LLAMAFILE_PORT:8080} {
+			header_up -Authorization
+		}
+	}
+
+	handle {
+		respond "Invalid token for the model." 403
+	}
+}
