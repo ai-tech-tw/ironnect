@@ -24,6 +24,7 @@
 	handle /v1/* {
 		@authorized {
 			header Authorization "Bearer {$IRONNECT_TRIAL_PASSPHRASE}"
+			header Authorization "Bearer nymph {$IRONNECT_TRIAL_PASSPHRASE}"
 		}
 		handle @authorized {
 			reverse_proxy 127.0.0.1:{$LLAMAFILE_PORT:8080} {
