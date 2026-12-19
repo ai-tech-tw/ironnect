@@ -4,31 +4,41 @@
 }
 
 :{$APP_PORT:8000} {
-	# Unauthenticated greeting / health check
-	handle / {
-		respond "Greeting! http://{$APP_HOST:0.0.0.0}:{$APP_PORT:8000}/" 200
-	}
+	# Set CORS origin on every response (including proxied and error responses)
+	header >Access-Control-Allow-Origin "*"
 
 	# CORS preflight
 	@preflight method OPTIONS
 	handle @preflight {
-		header Access-Control-Allow-Origin "*"
 		header Access-Control-Allow-Methods "GET, POST, OPTIONS"
 		header Access-Control-Allow-Headers "Authorization, Content-Type"
 		respond 204
 	}
 
-	# Authenticated reverse proxy to the local llamafile server
-	@authorized {
-		header Authorization "Bearer {$IRONNECT_TRIAL_PASSPHRASE}"
+	# Unauthenticated greeting / health check
+	handle / {
+		respond "Greeting! http://{$APP_HOST:0.0.0.0}:{$APP_PORT:8000}/" 200
 	}
-	handle @authorized {
-		reverse_proxy 127.0.0.1:{$LLAMAFILE_PORT:8080} {
-			header_up -Authorization
+
+	# Authenticated reverse proxy restricted to OpenAI-compatible /v1/* endpoints
+	handle /v1/* {
+		@authorized {
+			header Authorization "Bearer {$IRONNECT_TRIAL_PASSPHRASE}"
+		}
+		handle @authorized {
+			reverse_proxy 127.0.0.1:{$LLAMAFILE_PORT:8080} {
+				header_up -Authorization
+			}
+		}
+		handle {
+			header Content-Type "application/json"
+			respond `{"error":{"message":"Invalid token for the model.","type":"invalid_request_error","code":"invalid_api_key"}}` 403
 		}
 	}
 
+	# Reject all other paths with a JSON error response
 	handle {
-		respond "Invalid token for the model." 403
+		header Content-Type "application/json"
+		respond `{"error":{"message":"The requested path is not allowed.","type":"invalid_request_error","code":"not_found"}}` 404
 	}
 }
