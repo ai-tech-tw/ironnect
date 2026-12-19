@@ -1,0 +1,8 @@
+-m
+/zip/gemma-3-270m-it-Q4_K_M.gguf
+--server
+--host
+0.0.0.0
+--port
+8080
+...
