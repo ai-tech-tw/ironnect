@@ -16,9 +16,16 @@ COPY .args download_model.sh build_llamafile.sh ./
 RUN chmod +x download_model.sh build_llamafile.sh \
     && sh ./build_llamafile.sh
 
+FROM caddy:2-alpine AS caddy
+
 FROM debian:stable-slim
 
+ENV APP_HOST=0.0.0.0
+ENV APP_PORT=8000
+ENV LLAMAFILE_PORT=8080
 ENV LLAMAFILE_PATH=/workplace/gemma-3-270m-it-Q4_K_M.llamafile
+ENV CADDYFILE_PATH=/workplace/Caddyfile
+ENV IRONNECT_TRIAL_PASSPHRASE=zr3Pjc68z4bOtw==
 
 RUN groupadd -g 3000 recv \
     && useradd -u 3000 -g 3000 -m recv \
@@ -26,7 +33,9 @@ RUN groupadd -g 3000 recv \
 
 WORKDIR /workplace
 
+COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
 COPY --from=builder /build/dist/gemma-3-270m-it-Q4_K_M.llamafile /workplace/gemma-3-270m-it-Q4_K_M.llamafile
+COPY Caddyfile /workplace/Caddyfile
 COPY startup.sh /workplace/startup.sh
 
 RUN chmod +x /workplace/gemma-3-270m-it-Q4_K_M.llamafile /workplace/startup.sh \
@@ -34,6 +43,6 @@ RUN chmod +x /workplace/gemma-3-270m-it-Q4_K_M.llamafile /workplace/startup.sh \
 
 USER 3000
 
-EXPOSE 8080
+EXPOSE 8000
 
 CMD ["sh", "/workplace/startup.sh"]

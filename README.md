@@ -1,11 +1,12 @@
 # Ironnect
 
-Ironnect packages **Gemma 3 270M** (`gemma-3-270m-it-Q4_K_M.gguf`) as a standalone [llamafile](https://github.com/mozilla-ai/llamafile) executable and Docker container serving an OpenAI-compatible HTTP API on port `8080`.
+Ironnect packages **Gemma 3 270M** (`gemma-3-270m-it-Q4_K_M.gguf`) as a standalone [llamafile](https://github.com/mozilla-ai/llamafile) executable and Docker container. In server deployments, Caddy listens on port `8000` and reverse-proxies authenticated requests (`Authorization: Bearer $IRONNECT_TRIAL_PASSPHRASE`) to the local `llamafile` OpenAI-compatible HTTP server on port `8080`.
 
 ## Prerequisites
 
 - POSIX `sh`
 - `curl`
+- `caddy` (for running `startup.sh` locally)
 - Docker (optional, for containerized builds and deployment)
 
 ## Get Started
@@ -20,13 +21,13 @@ This downloads the GGUF model, fetches the pinned `llamafile` and `zipalign` rel
 
 ### Run locally
 
-Run the packaged executable directly:
+Run the packaged executable directly (listens on port `8080` with no authentication):
 
 ```bash
 ./dist/gemma-3-270m-it-Q4_K_M.llamafile
 ```
 
-Or launch it via `startup.sh` (supports `APP_HOST`, `APP_PORT`, and extra `llamafile` flags):
+Or launch it behind Caddy on port `8000` via `startup.sh`:
 
 ```bash
 sh startup.sh
@@ -36,13 +37,14 @@ sh startup.sh
 
 ```bash
 docker build -t ironnect .
-docker run --rm -p 8080:8080 ironnect
+docker run --rm -p 8000:8000 ironnect
 ```
 
-Once running, the OpenAI-compatible API is available without authentication at `http://localhost:8080/v1/*`:
+Once running behind Caddy, send requests to `http://localhost:8000/v1/*` with the bearer token:
 
 ```bash
-curl http://localhost:8080/v1/chat/completions \
+curl http://localhost:8000/v1/chat/completions \
+  -H "Authorization: Bearer zr3Pjc68z4bOtw==" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "gemma-3-270m",
@@ -55,9 +57,10 @@ curl http://localhost:8080/v1/chat/completions \
 ```text
 .
 ├── .args                # Default llamafile runtime arguments embedded via zipalign
+├── Caddyfile            # Reverse proxy (:8000 -> 127.0.0.1:8080) with Bearer auth
 ├── build_llamafile.sh   # Downloads llamafile/zipalign + model and builds .llamafile
 ├── download_model.sh    # Downloads gemma-3-270m-it-Q4_K_M.gguf
-├── startup.sh           # Launches the packaged llamafile in server mode
+├── startup.sh           # Launches llamafile on localhost and Caddy on APP_PORT
 ├── Dockerfile           # Multi-stage image builder and non-root runtime container
 └── .github/workflows/   # CI workflow to build/push GHCR image and trigger deploy webhook
 ```
@@ -79,9 +82,12 @@ curl http://localhost:8080/v1/chat/completions \
 
 ### Runtime variables (`startup.sh` / Docker)
 
-- `APP_HOST`: Bind address (default: `0.0.0.0`)
-- `APP_PORT`: Server port (default: `8080`)
+- `APP_HOST`: Display host used in the greeting response (default: `0.0.0.0`)
+- `APP_PORT`: Public Caddy listen port (default: `8000`)
+- `LLAMAFILE_PORT`: Internal `llamafile` localhost port (default: `8080`)
 - `LLAMAFILE_PATH`: Path to the `.llamafile` executable (default: `dist/gemma-3-270m-it-Q4_K_M.llamafile`, or `/workplace/gemma-3-270m-it-Q4_K_M.llamafile` in Docker)
+- `CADDYFILE_PATH`: Path to the `Caddyfile` (default: `Caddyfile`, or `/workplace/Caddyfile` in Docker)
+- `IRONNECT_TRIAL_PASSPHRASE`: Required `Authorization: Bearer <token>` passphrase for API requests (default: `zr3Pjc68z4bOtw==`)
 
 ## License
 
