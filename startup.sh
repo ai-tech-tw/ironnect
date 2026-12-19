@@ -1,25 +1,25 @@
 #!/bin/sh
-# startup.sh - Start the application server
+# startup.sh - Start the Gemma 3 270M llamafile server
 # SPDX-License-Identifier: MIT
 # (c) Taiwan Web Technology Promotion Organization
 
-if [ -d "$HOME/.local/bin" ] ; then
-    PATH="$HOME/.local/bin:$PATH"
+set -eu
+
+LLAMAFILE_PATH="${LLAMAFILE_PATH:-dist/gemma-3-270m-it-Q4_K_M.llamafile}"
+
+if [ ! -x "$LLAMAFILE_PATH" ]; then
+    echo "Error: llamafile not found or not executable at $LLAMAFILE_PATH" >&2
+    exit 1
 fi
 
-if [ -z "$APP_HOST" ]; then
-    APP_HOST="127.0.0.1"
+set -- --server "$@"
+
+if [ -n "${APP_HOST:-}" ]; then
+    set -- "$@" --host "$APP_HOST"
 fi
 
-if [ -z "$APP_PORT" ]; then
-    APP_PORT="8000"
+if [ -n "${APP_PORT:-}" ]; then
+    set -- "$@" --port "$APP_PORT"
 fi
 
-if [ -z "$APP_WORKERS" ]; then
-    APP_WORKERS="6"
-fi
-
-gunicorn \
-    --bind="$APP_HOST:$APP_PORT" \
-    --workers="$APP_WORKERS" \
-    "app:app"
+exec "$LLAMAFILE_PATH" "$@"

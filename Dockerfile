@@ -1,25 +1,39 @@
-FROM python:3.12
+FROM debian:stable-slim AS builder
 
-ENV RUNTIME_ENV container
-ENV PYTHONUNBUFFERED true
-ENV APP_HOST 0.0.0.0
+ARG LLAMAFILE_VERSION=0.10.7
+ARG MODEL_URL=https://ncurl.xyz/s/SGi_ypqHR
 
-RUN useradd -u 3000 recv
+ENV LLAMAFILE_VERSION=${LLAMAFILE_VERSION}
+ENV MODEL_URL=${MODEL_URL}
 
-RUN mkdir -p \
-    /home/recv \
-    /workplace
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+
+COPY .args download_model.sh build_llamafile.sh ./
+RUN chmod +x download_model.sh build_llamafile.sh \
+    && sh ./build_llamafile.sh
+
+FROM debian:stable-slim
+
+ENV LLAMAFILE_PATH=/workplace/gemma-3-270m-it-Q4_K_M.llamafile
+
+RUN groupadd -g 3000 recv \
+    && useradd -u 3000 -g 3000 -m recv \
+    && mkdir -p /workplace
 
 WORKDIR /workplace
-ADD . /workplace
 
-RUN chown -R \
-    3000:3000 \
-    /home/recv \
-    /workplace
+COPY --from=builder /build/dist/gemma-3-270m-it-Q4_K_M.llamafile /workplace/gemma-3-270m-it-Q4_K_M.llamafile
+COPY startup.sh /workplace/startup.sh
+
+RUN chmod +x /workplace/gemma-3-270m-it-Q4_K_M.llamafile /workplace/startup.sh \
+    && chown -R 3000:3000 /home/recv /workplace
 
 USER 3000
-RUN pip install -r requirements.txt
 
-EXPOSE 8000
+EXPOSE 8080
+
 CMD ["sh", "/workplace/startup.sh"]
